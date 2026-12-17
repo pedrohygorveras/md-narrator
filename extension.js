@@ -6,10 +6,15 @@ const vscode = require('vscode');
 const { Narrator } = require('./src/narrator');
 const { markdownToChunks } = require('./src/markdown-text');
 const { findVoices, compatibleConfigPath, voiceLabel } = require('./src/voices');
-const { ensurePiper, downloadVoice, voiceIdFromPath } = require('./src/downloader');
+const { ensurePiper, ensureKokoro, kokoroInstalled, downloadVoice, voiceIdFromPath } = require('./src/downloader');
 
 const MARKDOWN_FILE = /\.(md|markdown)$/i;
 const PREFIX = 'Leitor de Markdown';
+// sid é o número da voz dentro do modelo multilíngue do Kokoro
+const KOKORO_VOICES = [
+  { id: 'kokoro-dora', label: 'Dora', sid: 42 },
+  { id: 'kokoro-santa', label: 'Santa', sid: 44 },
+];
 
 function activate(context) {
   const storage = context.globalStorageUri.fsPath;
@@ -22,6 +27,7 @@ function activate(context) {
   const voiceId = () => config().get('voice');
   const allVoices = () => findVoices([localVoices, voicesFolder, config().get('extraVoicesFolder')]);
   const currentVoice = () => allVoices().find((v) => v.id === voiceId());
+  const kokoroVoice = () => KOKORO_VOICES.find((v) => v.id === voiceId());
 
   const readButton = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 1000);
   readButton.command = 'mdNarrator.toggle';
@@ -51,7 +57,7 @@ function activate(context) {
   function refresh() {
     if (!narrator.isSpeaking) readButton.text = '$(unmute) Ler';
     readButton.tooltip = narrator.isSpeaking ? 'Parar a leitura' : 'Ler o markdown aberto (ou a seleção)';
-    voiceButton.text = `$(person) ${currentVoice()?.label || voiceLabel(voiceId())}`;
+    voiceButton.text = `$(person) ${(kokoroVoice() || currentVoice())?.label || voiceLabel(voiceId())}`;
     speedButton.text = `${config().get('speed').toFixed(1)}x`;
     const visible = narrator.isSpeaking || activeMarkdown();
     for (const button of [readButton, voiceButton, speedButton]) visible ? button.show() : button.hide();
@@ -64,7 +70,7 @@ function activate(context) {
     refresh();
   }
 
-  // Baixa o Piper e a voz na primeira vez, com notificação de progresso
+  // Baixa o motor e a voz na primeira vez, com notificação de progresso
   function prepare() {
     return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: PREFIX }, async (progress) => {
       let last = 0;
@@ -74,6 +80,19 @@ function activate(context) {
         last = percent;
       };
 
+      const speed = Math.min(Math.max(config().get('speed'), 0.5), 3);
+
+      const kokoro = kokoroVoice();
+      if (kokoro) {
+        const { modules, model } = await ensureKokoro(storage, report);
+        // roda no Node do próprio VS Code, que carrega o addon do sherpa-onnx
+        return (tmp) => ({
+          command: process.execPath,
+          args: [path.join(__dirname, 'src', 'kokoro-worker.js'), modules, model, tmp, String(kokoro.sid), String(speed)],
+          env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+        });
+      }
+
       const piperPath = fs.existsSync(localPiper) ? localPiper : await ensurePiper(storage, report);
       if (!currentVoice()) {
         const entry = config().get('voiceCatalog').find((p) => voiceIdFromPath(p) === voiceId());
@@ -81,7 +100,15 @@ function activate(context) {
         last = 0;
         await downloadVoice(entry, voicesFolder, report);
       }
-      return { piperPath, voice: currentVoice() };
+      const voice = currentVoice();
+      const configPath = compatibleConfigPath(voice, storage);
+      // length_scale é a duração da fala, por isso o inverso da velocidade
+      const lengthScale = (1 / speed).toFixed(2);
+      return (tmp) => ({
+        command: piperPath,
+        args: ['--model', voice.modelPath, '--config', configPath, '--output_dir', tmp, '--length_scale', lengthScale],
+        cwd: path.dirname(piperPath),
+      });
     });
   }
 
@@ -96,9 +123,9 @@ function activate(context) {
   }
 
   async function play(chunks, offset) {
-    let ready;
+    let engine;
     try {
-      ready = await prepare();
+      engine = await prepare();
     } catch (error) {
       readingTab = null;
       return vscode.window.showErrorMessage(`${PREFIX}: ${error.message}`);
@@ -107,12 +134,7 @@ function activate(context) {
     if (!readingTab || tabKey(vscode.window.tabGroups.activeTabGroup.activeTab) !== readingTab) return;
 
     reading = { chunks, offset, done: offset };
-    narrator.speak(chunks.slice(offset), {
-      piperPath: ready.piperPath,
-      modelPath: ready.voice.modelPath,
-      configPath: compatibleConfigPath(ready.voice, storage),
-      speed: config().get('speed'),
-    });
+    narrator.speak(chunks.slice(offset), engine);
     refresh();
   }
 
@@ -123,9 +145,13 @@ function activate(context) {
       .map(voiceIdFromPath)
       .filter((id) => !installed.some((v) => v.id === id))
       .map((id) => ({ id, label: voiceLabel(id), detail: 'baixa cerca de 63 MB no primeiro uso' }));
+    const kokoro = KOKORO_VOICES.map((v) => ({
+      ...v,
+      detail: kokoroInstalled(storage) ? 'Kokoro · pt_BR' : 'Kokoro · baixa cerca de 380 MB no primeiro uso (Dora e Santa juntas)',
+    }));
 
     const picked = await vscode.window.showQuickPick(
-      [...installed, ...missing]
+      [...installed, ...missing, ...kokoro]
         .sort((a, b) => a.label.localeCompare(b.label))
         .map((v) => ({ label: v.label, detail: v.detail, description: v.id === voiceId() ? '(atual)' : '', id: v.id })),
       { title: 'Voz da leitura' }

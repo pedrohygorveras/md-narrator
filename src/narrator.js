@@ -17,7 +17,7 @@ while (($file = [Console]::In.ReadLine()) -ne $null) {
 }
 `;
 
-// O Piper gera um .wav por linha de texto e o PowerShell vai tocando na ordem,
+// O motor (Piper ou Kokoro) gera um .wav por linha de texto e o PowerShell vai tocando na ordem,
 // então o próximo trecho já está pronto quando o atual termina.
 class Narrator {
   constructor(onEvent) {
@@ -32,7 +32,8 @@ class Narrator {
     return Boolean(this.piper || this.player);
   }
 
-  speak(chunks, { piperPath, modelPath, configPath, speed = 1 }) {
+  // engine(tmp) devolve { command, args, cwd, env } do processo que gera os áudios em tmp
+  speak(chunks, engine) {
     this.stop();
     const session = ++this.session;
     const emit = (event) => session === this.session && this.onEvent(event);
@@ -42,12 +43,8 @@ class Narrator {
     const encoded = Buffer.from(PLAYER, 'utf16le').toString('base64');
     this.player = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true });
 
-    // length_scale é a duração da fala, por isso o inverso da velocidade
-    const lengthScale = (1 / Math.min(Math.max(speed, 0.5), 3)).toFixed(2);
-    this.piper = spawn(piperPath, ['--model', modelPath, '--config', configPath, '--output_dir', tmp, '--length_scale', lengthScale], {
-      cwd: path.dirname(piperPath),
-      windowsHide: true,
-    });
+    const { command, args, cwd, env } = engine(tmp);
+    this.piper = spawn(command, args, { cwd, env, windowsHide: true });
 
     readline.createInterface({ input: this.piper.stdout }).on('line', (file) => {
       if (file.trim().endsWith('.wav')) this.player?.stdin.write(`${file.trim()}\n`);
@@ -69,7 +66,7 @@ class Narrator {
     this.player.on('error', (error) => emit({ type: 'error', message: error.message }));
     this.piper.on('exit', (code) => {
       if (!code || session !== this.session) return;
-      const message = stderr.split('\n').filter((l) => l.includes('error')).pop() || `Piper saiu com código ${code}`;
+      const message = stderr.split('\n').filter((l) => l.includes('error')).pop() || `o motor de voz saiu com código ${code}`;
       emit({ type: 'error', message });
       this.stop();
     });

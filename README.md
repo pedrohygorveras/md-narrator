@@ -1,6 +1,6 @@
 # Leitor de Markdown em Voz Alta
 
-Extensão do VS Code que lê em voz alta o markdown aberto, em português. A voz é gerada no seu computador pelo [Piper](https://github.com/rhasspy/piper), então o texto não vai para nenhum servidor. Funciona no Windows.
+Extensão do VS Code que lê em voz alta o markdown aberto, em português. A voz é gerada no seu computador, pelo [Piper](https://github.com/rhasspy/piper) ou pelo [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), então o texto não vai para nenhum servidor. Funciona no Windows.
 
 ![Botões Ler e Voz na barra inferior](assets/status-bar-idle.png)
 
@@ -12,7 +12,7 @@ Procure **Leitor de Markdown em Voz Alta** na aba de extensões do VS Code (`Ctr
 code --install-extension pedrohygorveras.md-narrator
 ```
 
-Na primeira leitura a extensão baixa o Piper (uns 22 MB) e a voz escolhida (uns 63 MB). Depois disso funciona sem internet.
+Na primeira leitura a extensão baixa o que a voz escolhida precisa: uns 85 MB para as vozes do Piper (Cadu, Faber e Jeff) ou uns 380 MB para as do Kokoro (Dora e Santa, que soam mais naturais). Depois disso funciona sem internet.
 
 ## Uso
 
@@ -26,7 +26,7 @@ Durante a leitura o botão vira **Parar**. O número ao lado é o progresso: o t
 
 ![Botão Parar durante a leitura](assets/status-bar-reading.png)
 
-O botão com o nome (**Faber**) troca a voz entre Cadu, Faber e Jeff.
+O botão com o nome (**Faber**) troca a voz. Cadu, Faber e Jeff são do Piper; Dora e Santa são do Kokoro, mais naturais e um pouco mais lentas para começar.
 
 ![Lista de vozes](assets/voice-picker.png)
 
