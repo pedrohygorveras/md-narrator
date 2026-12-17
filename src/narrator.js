@@ -43,7 +43,7 @@ class Narrator {
     this.player = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true });
 
     // length_scale é a duração da fala, por isso o inverso da velocidade
-    const lengthScale = (1 / Math.min(Math.max(speed, 0.5), 2)).toFixed(2);
+    const lengthScale = (1 / Math.min(Math.max(speed, 0.5), 3)).toFixed(2);
     this.piper = spawn(piperPath, ['--model', modelPath, '--config', configPath, '--output_dir', tmp, '--length_scale', lengthScale], {
       cwd: path.dirname(piperPath),
       windowsHide: true,

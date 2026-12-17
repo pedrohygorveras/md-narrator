@@ -28,15 +28,22 @@ function activate(context) {
   const voiceButton = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 999);
   voiceButton.command = 'mdNarrator.chooseVoice';
   voiceButton.tooltip = 'Trocar a voz';
+  const speedButton = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 998);
+  speedButton.command = 'mdNarrator.chooseSpeed';
+  speedButton.tooltip = 'Velocidade da leitura';
 
   let readingTab = null;
+  // texto em leitura e quantos trechos já tocaram, para retomar dali ao trocar voz ou velocidade
+  let reading = null;
 
   const narrator = new Narrator((event) => {
     if (event.type === 'progress') {
-      readButton.text = `$(debug-stop) Parar ${event.current}/${event.total}`;
+      reading.done = reading.offset + event.current;
+      readButton.text = `$(debug-stop) Parar ${reading.done}/${reading.chunks.length}`;
       return;
     }
     readingTab = null;
+    reading = null;
     refresh();
     if (event.type === 'error') vscode.window.showErrorMessage(`${PREFIX}: ${event.message}`);
   });
@@ -45,13 +52,15 @@ function activate(context) {
     if (!narrator.isSpeaking) readButton.text = '$(unmute) Ler';
     readButton.tooltip = narrator.isSpeaking ? 'Parar a leitura' : 'Ler o markdown aberto (ou a seleção)';
     voiceButton.text = `$(person) ${currentVoice()?.label || voiceLabel(voiceId())}`;
+    speedButton.text = `${config().get('speed').toFixed(1)}x`;
     const visible = narrator.isSpeaking || activeMarkdown();
-    for (const button of [readButton, voiceButton]) visible ? button.show() : button.hide();
+    for (const button of [readButton, voiceButton, speedButton]) visible ? button.show() : button.hide();
   }
 
   function stop() {
     narrator.stop();
     readingTab = null;
+    reading = null;
     refresh();
   }
 
@@ -82,17 +91,23 @@ function activate(context) {
     const chunks = markdownToChunks(await textToRead(target));
     if (chunks.length === 0) return vscode.window.showInformationMessage(`${PREFIX}: não há texto para ler.`);
 
+    readingTab = tabKey(target.tab);
+    await play(chunks, 0);
+  }
+
+  async function play(chunks, offset) {
     let ready;
     try {
       ready = await prepare();
     } catch (error) {
+      readingTab = null;
       return vscode.window.showErrorMessage(`${PREFIX}: ${error.message}`);
     }
     // pode ter trocado de aba durante o download
-    if (tabKey(vscode.window.tabGroups.activeTabGroup.activeTab) !== tabKey(target.tab)) return;
+    if (!readingTab || tabKey(vscode.window.tabGroups.activeTabGroup.activeTab) !== readingTab) return;
 
-    readingTab = tabKey(target.tab);
-    narrator.speak(chunks, {
+    reading = { chunks, offset, done: offset };
+    narrator.speak(chunks.slice(offset), {
       piperPath: ready.piperPath,
       modelPath: ready.voice.modelPath,
       configPath: compatibleConfigPath(ready.voice, storage),
@@ -117,7 +132,26 @@ function activate(context) {
     );
     if (!picked) return;
     await config().update('voice', picked.id, vscode.ConfigurationTarget.Global);
+    restartIfReading();
     refresh();
+  }
+
+  async function chooseSpeed() {
+    const current = config().get('speed');
+    const options = Array.from({ length: 21 }, (_, i) => (1 + i / 10).toFixed(1));
+    const picked = await vscode.window.showQuickPick(
+      options.map((value) => ({ label: `${value}x`, description: Number(value) === current ? '(atual)' : '', value: Number(value) })),
+      { title: 'Velocidade da leitura' }
+    );
+    if (!picked) return;
+    await config().update('speed', picked.value, vscode.ConfigurationTarget.Global);
+    restartIfReading();
+    refresh();
+  }
+
+  // recomeça do trecho que estava tocando, já com a voz ou velocidade nova
+  function restartIfReading() {
+    if (narrator.isSpeaking && reading) play(reading.chunks, reading.done);
   }
 
   function onTabChange() {
@@ -128,9 +162,11 @@ function activate(context) {
   context.subscriptions.push(
     readButton,
     voiceButton,
+    speedButton,
     { dispose: () => narrator.stop() },
     vscode.commands.registerCommand('mdNarrator.toggle', () => (narrator.isSpeaking ? stop() : start())),
     vscode.commands.registerCommand('mdNarrator.chooseVoice', chooseVoice),
+    vscode.commands.registerCommand('mdNarrator.chooseSpeed', chooseSpeed),
     vscode.commands.registerCommand('mdNarrator.openVoicesFolder', () => {
       fs.mkdirSync(voicesFolder, { recursive: true });
       vscode.env.openExternal(vscode.Uri.file(voicesFolder));

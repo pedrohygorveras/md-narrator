@@ -16,15 +16,25 @@ Na primeira leitura a extensão baixa o Piper (uns 22 MB) e a voz escolhida (uns
 
 ## Uso
 
-Com um `.md` aberto, clique em **Ler** na barra de baixo. Se tiver texto selecionado, ele lê só a seleção; senão, lê o arquivo todo. Funciona tanto no editor quanto no preview.
+Com um `.md` aberto, aparecem três botões no canto direito da barra de baixo:
 
-Durante a leitura o botão vira **Parar** e mostra em que trecho está. Trocar de aba também para a leitura.
+![Botões na barra inferior](assets/status-bar-idle.png)
+
+**Ler** começa a leitura. Se tiver texto selecionado, ele lê só a seleção; senão, lê o arquivo todo. Funciona tanto no editor quanto no preview.
+
+Durante a leitura o botão vira **Parar**. O número ao lado é o progresso: o texto é dividido em trechos (cada parágrafo, título ou item de lista é um trecho), e `3/64` quer dizer que ele está no terceiro de 64. Trocar de aba também para a leitura.
 
 ![Botão Parar durante a leitura](assets/status-bar-reading.png)
 
-O botão ao lado mostra a voz atual. Clique nele para trocar entre Cadu, Faber e Jeff.
+O botão com o nome (**Faber**) troca a voz entre Cadu, Faber e Jeff.
 
 ![Lista de vozes](assets/voice-picker.png)
+
+O botão **1.5x** muda a velocidade, de 1.0x a 3.0x.
+
+![Lista de velocidades](assets/speed-picker.png)
+
+Trocar a voz ou a velocidade no meio da leitura vale na hora, a partir do trecho atual.
 
 Tabelas e blocos de código não são lidos; a voz só avisa que foram pulados. Links, negrito, títulos e afins são lidos como texto normal.
 
@@ -36,7 +46,7 @@ Se preferir, copie os arquivos `.onnx` e `.onnx.json` da voz para a pasta que ab
 
 ## Configurações
 
-- `mdNarrator.speed`: velocidade da fala, de 0.5 a 2 (padrão 1).
+- `mdNarrator.speed`: velocidade da fala, de 0.5 a 3 (padrão 1).
 - `mdNarrator.voiceCatalog`: vozes do Piper que aparecem para baixar.
 - `mdNarrator.extraVoicesFolder`: outra pasta onde procurar vozes.
 - `mdNarrator.stopOnWindowBlur`: para a leitura quando o VS Code perde o foco.

@@ -2,7 +2,7 @@
   "name": "md-narrator",
   "displayName": "Leitor de Markdown em Voz Alta",
   "description": "Lê em voz alta, em português, o markdown aberto, com vozes offline do Piper.",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "publisher": "pedrohygorveras",
   "license": "MIT",
   "icon": "assets/logo.png",
@@ -32,6 +32,10 @@
       {
         "command": "mdNarrator.openVoicesFolder",
         "title": "Leitor de Markdown: Abrir pasta de vozes"
+      },
+      {
+        "command": "mdNarrator.chooseSpeed",
+        "title": "Leitor de Markdown: Velocidade"
       }
     ],
     "configuration": {
@@ -46,8 +50,8 @@
           "type": "number",
           "default": 1,
           "minimum": 0.5,
-          "maximum": 2,
-          "description": "Velocidade da fala (1 = normal, 1.3 = mais rápido)."
+          "maximum": 3,
+          "description": "Velocidade da fala, de 0.5 a 3 (1 = normal)."
         },
         "mdNarrator.extraVoicesFolder": {
           "type": "string",
