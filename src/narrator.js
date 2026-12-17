@@ -26,11 +26,9 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 class Narrator {
   /**
    * @param {object} options
-   * @param {string} options.piperPath caminho do piper.exe
    * @param {(event: {type: 'progress'|'end'|'error', current?: number, total?: number, message?: string}) => void} options.onEvent
    */
-  constructor({ piperPath, onEvent }) {
-    this.piperPath = piperPath;
+  constructor({ onEvent }) {
     this.onEvent = onEvent;
     this.piper = null;
     this.player = null;
@@ -45,9 +43,9 @@ class Narrator {
   /**
    * Começa a leitura, interrompendo a anterior se houver.
    * @param {string[]} chunks trechos já limpos
-   * @param {{modelPath: string, configPath: string, speed: number}} voice
+   * @param {{piperPath: string, modelPath: string, configPath: string, speed: number}} options caminho do piper.exe e da voz
    */
-  speak(chunks, { modelPath, configPath, speed }) {
+  speak(chunks, { piperPath, modelPath, configPath, speed }) {
     this.stop();
     if (chunks.length === 0) return;
 
@@ -70,9 +68,9 @@ class Narrator {
     // Comprimento da fala: maior = mais devagar, por isso o inverso da velocidade
     const lengthScale = (1 / Math.min(Math.max(speed || 1, 0.5), 2)).toFixed(2);
     this.piper = spawn(
-      this.piperPath,
+      piperPath,
       ['--model', modelPath, '--config', configPath, '--output_dir', this.workFolder, '--length_scale', lengthScale],
-      { cwd: path.dirname(this.piperPath), windowsHide: true }
+      { cwd: path.dirname(piperPath), windowsHide: true }
     );
 
     // Cada linha da saída do Piper é o caminho de um .wav pronto, na ordem dos trechos

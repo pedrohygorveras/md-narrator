@@ -5,14 +5,19 @@ const vscode = require('vscode');
 const { Narrator } = require('./src/narrator');
 const { markdownToChunks } = require('./src/markdown-text');
 const { findVoices, compatibleConfigPath } = require('./src/voices');
+const { ensurePiper, downloadVoice, voiceIdFromPath } = require('./src/downloader');
 
 const CONFIG_SECTION = 'mdNarrator';
 const MARKDOWN_FILE = /\.(md|markdown)$/i;
 
 /** @param {vscode.ExtensionContext} context */
 function activate(context) {
-  const piperPath = path.join(context.extensionPath, 'bin', 'piper', 'piper.exe');
-  const builtInVoicesFolder = path.join(context.extensionPath, 'voices');
+  const storageFolder = context.globalStorageUri.fsPath;
+  // Vozes baixadas ficam na pasta de dados da extensão, que sobrevive a atualizações
+  const downloadedVoicesFolder = path.join(storageFolder, 'voices');
+  // Pastas bin e voices dentro da extensão só existem em instalação local feita a partir do código
+  const bundledPiperPath = path.join(context.extensionPath, 'bin', 'piper', 'piper.exe');
+  const bundledVoicesFolder = path.join(context.extensionPath, 'voices');
 
   // Aba que estava ativa quando a leitura começou; trocar de aba para a leitura
   let readingTabKey = null;
@@ -23,7 +28,6 @@ function activate(context) {
   voiceButton.command = 'mdNarrator.chooseVoice';
 
   const narrator = new Narrator({
-    piperPath,
     onEvent: (event) => {
       if (event.type === 'progress') {
         readButton.text = `$(debug-stop) Parar ${event.current}/${event.total}`;
@@ -37,11 +41,48 @@ function activate(context) {
   });
 
   const settings = () => vscode.workspace.getConfiguration(CONFIG_SECTION);
-  const voiceFolders = () => [builtInVoicesFolder, settings().get('extraVoicesFolder')];
-  const currentVoice = () => {
-    const voices = findVoices(voiceFolders());
-    return voices.find((voice) => voice.id === settings().get('voice')) || voices[0];
+  const voiceFolders = () => [bundledVoicesFolder, downloadedVoicesFolder, settings().get('extraVoicesFolder')];
+  const catalog = () => settings().get('voiceCatalog') || [];
+  const selectedVoiceId = () => settings().get('voice');
+  const currentVoice = () => findVoices(voiceFolders()).find((voice) => voice.id === selectedVoiceId());
+
+  // Nome exibido da voz escolhida, mesmo antes de ser baixada
+  const selectedVoiceLabel = () => {
+    const installed = currentVoice();
+    if (installed) return installed.label;
+    const name = selectedVoiceId().split('-')[1] || selectedVoiceId();
+    return name.charAt(0).toUpperCase() + name.slice(1);
   };
+
+  /**
+   * Garante o motor e a voz escolhida, baixando o que faltar com uma notificação de progresso.
+   * @returns {Promise<{piperPath: string, voice: import('./src/voices').Voice} | null>}
+   */
+  const prepare = () =>
+    vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: 'MD Narrator', cancellable: false },
+      async (progress) => {
+        let lastPercent = 0;
+        const report = (message, percent) => {
+          const increment = percent === undefined ? undefined : Math.max(0, percent - lastPercent);
+          if (percent !== undefined) lastPercent = percent;
+          progress.report({ message: percent === undefined ? message : `${message} (${Math.round(percent)}%)`, increment });
+        };
+        const piperPath = require('fs').existsSync(bundledPiperPath) ? bundledPiperPath : await ensurePiper(storageFolder, report);
+        let voice = currentVoice();
+        if (!voice) {
+          const entry = catalog().find((item) => voiceIdFromPath(item) === selectedVoiceId());
+          if (!entry) {
+            vscode.window.showErrorMessage(`MD Narrator: a voz "${selectedVoiceId()}" não está instalada nem no catálogo.`);
+            return null;
+          }
+          lastPercent = 0;
+          await downloadVoice(entry, downloadedVoicesFolder, report);
+          voice = currentVoice();
+        }
+        return voice ? { piperPath, voice } : null;
+      }
+    );
 
   // Volta os botões ao estado parado
   const finishReading = () => {
@@ -50,7 +91,6 @@ function activate(context) {
   };
 
   const refreshButtons = () => {
-    const voice = currentVoice();
     const markdownOpen = Boolean(activeMarkdownTab());
     if (!narrator.isSpeaking) {
       readButton.text = '$(unmute) Ler';
@@ -58,7 +98,7 @@ function activate(context) {
     } else {
       readButton.tooltip = 'Parar a leitura';
     }
-    voiceButton.text = `$(person) ${voice ? voice.label : 'Sem voz'}`;
+    voiceButton.text = `$(person) ${selectedVoiceLabel()}`;
     voiceButton.tooltip = 'Trocar a voz da leitura';
 
     if (markdownOpen || narrator.isSpeaking) {
@@ -81,12 +121,6 @@ function activate(context) {
       vscode.window.showInformationMessage('MD Narrator: abra um arquivo markdown para ler.');
       return;
     }
-    const voice = currentVoice();
-    if (!voice) {
-      vscode.window.showErrorMessage('MD Narrator: nenhuma voz encontrada na pasta voices. Veja o readme da extensão.');
-      return;
-    }
-
     const text = await textToRead(tab);
     const chunks = markdownToChunks(text);
     if (chunks.length === 0) {
@@ -94,8 +128,22 @@ function activate(context) {
       return;
     }
 
+    let ready;
+    try {
+      ready = await prepare();
+    } catch (error) {
+      vscode.window.showErrorMessage(`MD Narrator: não consegui baixar o motor ou a voz. ${error.message}`);
+      return;
+    }
+    if (!ready) return;
+    const { piperPath, voice } = ready;
+    // O usuário pode ter trocado de aba durante o download
+    const active = vscode.window.tabGroups.activeTabGroup.activeTab;
+    if (!active || tabKey(active) !== tabKey(tab.tab)) return;
+
     readingTabKey = tabKey(tab.tab);
     narrator.speak(chunks, {
+      piperPath,
       modelPath: voice.modelPath,
       configPath: compatibleConfigPath(voice, context.globalStorageUri.fsPath),
       speed: settings().get('speed'),
@@ -118,27 +166,39 @@ function activate(context) {
     { dispose: () => narrator.stop() },
     vscode.commands.registerCommand('mdNarrator.toggle', () => (narrator.isSpeaking ? stopReading() : startReading())),
     vscode.commands.registerCommand('mdNarrator.chooseVoice', async () => {
-      const voices = findVoices(voiceFolders());
-      if (voices.length === 0) {
-        vscode.window.showErrorMessage('MD Narrator: nenhuma voz encontrada na pasta voices.');
+      const installed = findVoices(voiceFolders());
+      const installedIds = new Set(installed.map((voice) => voice.id));
+      // Vozes do catálogo ainda não baixadas aparecem também; o download acontece na próxima leitura
+      const notDownloaded = catalog()
+        .map(voiceIdFromPath)
+        .filter((id) => !installedIds.has(id))
+        .map((id) => {
+          const [locale, name, quality] = [id.split('-')[0], id.split('-')[1], id.split('-').slice(2).join('-')];
+          return { id, label: name.charAt(0).toUpperCase() + name.slice(1), detail: `${locale} · ${quality} · baixa cerca de 63 MB no primeiro uso` };
+        });
+      const options = [...installed, ...notDownloaded].sort((a, b) => a.label.localeCompare(b.label));
+      if (options.length === 0) {
+        vscode.window.showErrorMessage('MD Narrator: nenhuma voz instalada nem no catálogo.');
         return;
       }
-      const selectedId = currentVoice()?.id;
       const picked = await vscode.window.showQuickPick(
-        voices.map((voice) => ({
+        options.map((voice) => ({
           label: voice.label,
-          description: voice.id === selectedId ? '(atual)' : '',
+          description: voice.id === selectedVoiceId() ? '(atual)' : '',
           detail: voice.detail,
-          voice,
+          id: voice.id,
         })),
-        { title: 'Escolha a voz da leitura', placeHolder: 'Vozes encontradas na pasta voices' }
+        { title: 'Escolha a voz da leitura', placeHolder: 'Vozes instaladas e disponíveis para baixar' }
       );
       if (!picked) return;
-      await settings().update('voice', picked.voice.id, vscode.ConfigurationTarget.Global);
+      await settings().update('voice', picked.id, vscode.ConfigurationTarget.Global);
       refreshButtons();
     }),
     vscode.commands.registerCommand('mdNarrator.openVoicesFolder', () =>
-      vscode.env.openExternal(vscode.Uri.file(builtInVoicesFolder))
+      {
+      require('fs').mkdirSync(downloadedVoicesFolder, { recursive: true });
+      return vscode.env.openExternal(vscode.Uri.file(downloadedVoicesFolder));
+    }
     ),
     vscode.window.tabGroups.onDidChangeTabs(stopIfTabChanged),
     vscode.window.tabGroups.onDidChangeTabGroups(stopIfTabChanged),

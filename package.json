@@ -3,8 +3,9 @@
   "displayName": "MD Narrator",
   "description": "Lê em voz alta, em português, o markdown aberto, com vozes offline do Piper.",
   "version": "0.1.0",
-  "publisher": "juscash",
+  "publisher": "pedrohygorveras",
   "license": "MIT",
+  "icon": "assets/logo.png",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -51,14 +52,38 @@
         "mdNarrator.extraVoicesFolder": {
           "type": "string",
           "default": "",
-          "description": "Pasta extra com vozes do Piper (.onnx + .onnx.json), além da pasta voices da extensão."
+          "description": "Pasta extra com vozes do Piper (.onnx + .onnx.json), além das vozes baixadas pela extensão."
         },
         "mdNarrator.stopOnWindowBlur": {
           "type": "boolean",
           "default": false,
           "description": "Parar a leitura quando a janela do VS Code perder o foco."
+        },
+        "mdNarrator.voiceCatalog": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "pt/pt_BR/cadu/medium",
+            "pt/pt_BR/faber/medium",
+            "pt/pt_BR/jeff/medium"
+          ],
+          "description": "Vozes do catálogo do Piper (https://huggingface.co/rhasspy/piper-voices) que aparecem para baixar no seletor, no formato idioma/idioma_PAÍS/nome/qualidade."
         }
       }
     }
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pedrohygorveras/md-narrator"
+  },
+  "keywords": [
+    "markdown",
+    "text to speech",
+    "tts",
+    "leitura",
+    "português",
+    "piper"
+  ]
 }

@@ -1,3 +1,5 @@
 scripts/**
 *.vsix
-bin/piper/pkgconfig/**
+bin/**
+voices/**
+.gitignore
