@@ -1,0 +1,8 @@
+# Pacote gerado pelo vsce (cerca de 190 MB, acima do limite do GitHub)
+*.vsix
+
+# Motor do Piper e vozes: baixados por scripts/download-voices.ps1
+bin/
+voices/
+
+node_modules/

@@ -1,0 +1,3 @@
+scripts/**
+*.vsix
+bin/piper/pkgconfig/**
