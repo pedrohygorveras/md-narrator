@@ -11,6 +11,28 @@ Lê em voz alta, em português, o arquivo markdown aberto no VS Code.
 
 ---
 
+## Instalação
+
+**Pela loja do VS Code (recomendado)**
+
+1. No VS Code, abra **Extensões** (`Ctrl+Shift+X`).
+2. Busque **Leitor de Markdown em Voz Alta**.
+3. Clique em **Install**.
+
+Ou abra a página da extensão no [Marketplace](https://marketplace.visualstudio.com/items?itemName=pedrohygorveras.md-narrator) e clique em **Install**.
+
+**Pelo terminal**
+
+```powershell
+code --install-extension pedrohygorveras.md-narrator
+```
+
+**Primeiro uso**
+
+Na primeira vez que você clicar em **Ler**, a extensão baixa o motor de voz (cerca de 22 MB) e a voz escolhida (cerca de 63 MB). Uma notificação mostra o progresso. Depois disso, tudo funciona sem internet.
+
+---
+
 ## Como usar
 
 ### 1. Ler
@@ -43,16 +65,6 @@ Clique no botão com o nome da voz (ex.: **Faber**) e escolha outra na lista.
 | Tabelas | "Tabela omitida." |
 | Blocos de código | "Bloco de código omitido." |
 | Emojis e `---` | Ignorados |
-
----
-
-## Instalação
-
-1. No VS Code, abra **Extensões** (`Ctrl+Shift+X`), busque **Leitor de Markdown** e clique em **Install**.
-2. Abra um arquivo `.md` e clique em **Ler**.
-
-No primeiro uso, a extensão baixa o motor de voz (cerca de 22 MB) e a voz escolhida (cerca de 63 MB). Uma notificação mostra o progresso. Depois disso, tudo funciona sem internet.
-
 
 ---
 
@@ -96,48 +108,3 @@ Aperte `Ctrl+,` e procure por **Leitor de Markdown**.
 
 O texto lido nunca sai do seu computador: a voz é gerada localmente pelo Piper. A internet só é usada no primeiro uso, para baixar o motor de voz do [GitHub do Piper](https://github.com/rhasspy/piper/releases) e as vozes do [Hugging Face](https://huggingface.co/rhasspy/piper-voices).
 
----
-
-## Como funciona
-
-1. A extensão tira a sintaxe do markdown e divide o texto em trechos curtos.
-2. O Piper gera um áudio para cada trecho.
-3. O PowerShell toca os áudios na ordem; o próximo trecho é gerado enquanto o atual toca, por isso não há pausa entre as frases.
-4. Ao parar ou trocar de aba, tudo é encerrado e os áudios temporários são apagados.
-
----
-
-## Desenvolvimento
-
-Código em [github.com/pedrohygorveras/md-narrator](https://github.com/pedrohygorveras/md-narrator).
-
-```
-md-narrator/
-├── extension.js           botões, comandos e detecção da aba (source ou preview)
-├── src/
-│   ├── markdown-text.js   transforma o markdown em frases faladas
-│   ├── narrator.js        controla o Piper e o tocador
-│   ├── voices.js          encontra as vozes nas pastas
-│   └── downloader.js      baixa o motor e as vozes no primeiro uso
-├── scripts/
-│   └── download-voices.ps1  baixa motor e vozes para a pasta do projeto (uso local)
-└── assets/                imagens deste readme
-```
-
-Para gerar e instalar uma versão local, rode no PowerShell:
-
-```powershell
-cd C:\caminho\para\md-narrator
-npx --yes @vscode/vsce package --skip-license
-code --install-extension md-narrator-0.1.1.vsix --force
-```
-
-Depois, aperte `Ctrl+Shift+P` e rode **Developer: Reload Window**.
-
-O `piper.exe` para Windows é de 2023 e recusa as vozes publicadas depois (erro "is not a single codepoint"). A extensão corrige isso sozinha: gera uma cópia da configuração da voz sem os fonemas novos, sem alterar o arquivo original.
-
----
-
-## Créditos
-
-Motor de voz [Piper](https://github.com/rhasspy/piper), licença MIT. Cada voz tem sua própria licença, descrita no arquivo `MODEL_CARD` da pasta dela em [piper-voices](https://huggingface.co/rhasspy/piper-voices).
