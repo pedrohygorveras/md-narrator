@@ -1,110 +1,46 @@
-# 🔊 Leitor de Markdown em Voz Alta
+# Leitor de Markdown em Voz Alta
 
-Lê em voz alta, em português, o arquivo markdown aberto no VS Code.
-
-- A voz é gerada no seu computador pelo [Piper](https://github.com/rhasspy/piper): depois do primeiro uso, funciona **sem internet**.
-- Três vozes em português: **Cadu**, **Faber** e **Jeff**.
-- Funciona no modo **source** (texto) e no modo **preview** (renderizado).
-- Só para **Windows**.
+Extensão do VS Code que lê em voz alta o markdown aberto, em português. A voz é gerada no seu computador pelo [Piper](https://github.com/rhasspy/piper), então o texto não vai para nenhum servidor. Funciona no Windows.
 
 ![Botões Ler e Voz na barra inferior](assets/status-bar-idle.png)
 
----
-
 ## Instalação
 
-**Pela loja do VS Code (recomendado)**
-
-1. No VS Code, abra **Extensões** (`Ctrl+Shift+X`).
-2. Busque **Leitor de Markdown em Voz Alta**.
-3. Clique em **Install**.
-
-Ou abra a página da extensão no [Marketplace](https://marketplace.visualstudio.com/items?itemName=pedrohygorveras.md-narrator) e clique em **Install**.
-
-**Pelo terminal**
+Procure **Leitor de Markdown em Voz Alta** na aba de extensões do VS Code (`Ctrl+Shift+X`) e clique em Install. Também dá pelo terminal:
 
 ```powershell
 code --install-extension pedrohygorveras.md-narrator
 ```
 
-**Primeiro uso**
+Na primeira leitura a extensão baixa o Piper (uns 22 MB) e a voz escolhida (uns 63 MB). Depois disso funciona sem internet.
 
-Na primeira vez que você clicar em **Ler**, a extensão baixa o motor de voz (cerca de 22 MB) e a voz escolhida (cerca de 63 MB). Uma notificação mostra o progresso. Depois disso, tudo funciona sem internet.
+## Uso
 
----
+Com um `.md` aberto, clique em **Ler** na barra de baixo. Se tiver texto selecionado, ele lê só a seleção; senão, lê o arquivo todo. Funciona tanto no editor quanto no preview.
 
-## Como usar
-
-### 1. Ler
-
-Abra um arquivo `.md` e clique em **Ler**, na barra inferior, à direita.
-
-- Sem nada selecionado, ele lê o arquivo inteiro.
-- Com um trecho selecionado no modo source, ele lê só esse trecho.
-
-### 2. Parar
-
-Durante a leitura, o botão vira **Parar** e mostra em que trecho a leitura está. Clique para parar.
+Durante a leitura o botão vira **Parar** e mostra em que trecho está. Trocar de aba também para a leitura.
 
 ![Botão Parar durante a leitura](assets/status-bar-reading.png)
 
-A leitura também para sozinha quando você **troca de aba**.
-
-### 3. Trocar a voz
-
-Clique no botão com o nome da voz (ex.: **Faber**) e escolha outra na lista.
+O botão ao lado mostra a voz atual. Clique nele para trocar entre Cadu, Faber e Jeff.
 
 ![Lista de vozes](assets/voice-picker.png)
 
-### O que ele lê e o que pula
+Tabelas e blocos de código não são lidos; a voz só avisa que foram pulados. Links, negrito, títulos e afins são lidos como texto normal.
 
-| No markdown | Na leitura |
-|---|---|
-| Títulos, listas, negrito, `código entre crases` | Lidos como texto normal, sem os símbolos |
-| Links `[texto](url)` | Só o texto |
-| Tabelas | "Tabela omitida." |
-| Blocos de código | "Bloco de código omitido." |
-| Emojis e `---` | Ignorados |
+## Outras vozes
 
----
+Ouça as opções em [piper-samples](https://rhasspy.github.io/piper-samples/), pegue o caminho da voz em [piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main) (por exemplo `pt/pt_BR/faber/medium`) e adicione na configuração `mdNarrator.voiceCatalog`. Ela aparece na lista e é baixada na primeira vez que você usar.
 
-## Adicionar vozes novas
-
-1. Ouça as vozes em [piper-samples](https://rhasspy.github.io/piper-samples/) e escolha uma.
-2. Ache o caminho dela em [piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main), por exemplo `pt/pt_BR/faber/medium`.
-3. Aperte `Ctrl+,`, procure **Leitor de Markdown: Voice Catalog** e acrescente esse caminho à lista.
-4. Clique no botão da voz: a nova aparece na lista e é baixada na primeira leitura.
-
-Também dá para copiar os dois arquivos da voz (`.onnx` e `.onnx.json`) direto para a pasta de vozes, que abre pelo comando **Leitor de Markdown: Abrir pasta de vozes**.
-
----
+Se preferir, copie os arquivos `.onnx` e `.onnx.json` da voz para a pasta que abre com o comando **Leitor de Markdown: Abrir pasta de vozes**.
 
 ## Configurações
 
-Aperte `Ctrl+,` e procure por **Leitor de Markdown**.
+- `mdNarrator.speed`: velocidade da fala, de 0.5 a 2 (padrão 1).
+- `mdNarrator.voiceCatalog`: vozes do Piper que aparecem para baixar.
+- `mdNarrator.extraVoicesFolder`: outra pasta onde procurar vozes.
+- `mdNarrator.stopOnWindowBlur`: para a leitura quando o VS Code perde o foco.
 
-| Configuração | Padrão | Para que serve |
-|---|---|---|
-| `mdNarrator.voice` | `pt_BR-faber-medium` | Voz usada. O botão da voz muda esse valor. |
-| `mdNarrator.speed` | `1` | Velocidade da fala, de `0.5` (devagar) a `2` (rápido). |
-| `mdNarrator.voiceCatalog` | Cadu, Faber e Jeff | Vozes do Piper que aparecem para baixar no seletor. |
-| `mdNarrator.extraVoicesFolder` | vazio | Pasta extra com vozes suas. |
-| `mdNarrator.stopOnWindowBlur` | `false` | Parar também quando você sai do VS Code (Alt+Tab). |
+## Problemas
 
----
-
-## Problemas comuns
-
-| O que acontece | O que fazer |
-|---|---|
-| Os botões não aparecem | Abra uma aba `.md` e rode **Developer: Reload Window**. |
-| Erro no download | Confira a internet e clique em **Ler** de novo; o download recomeça do arquivo que faltou. |
-| A voz demora a começar | O primeiro trecho leva cerca de 1 segundo para ser gerado. |
-| A leitura recomeça do início | Ainda não existe "pausar"; parar e ler de novo começa do topo. |
-
----
-
-## Privacidade
-
-O texto lido nunca sai do seu computador: a voz é gerada localmente pelo Piper. A internet só é usada no primeiro uso, para baixar o motor de voz do [GitHub do Piper](https://github.com/rhasspy/piper/releases) e as vozes do [Hugging Face](https://huggingface.co/rhasspy/piper-voices).
-
+Se os botões não aparecerem, abra um arquivo `.md` e rode **Developer: Reload Window**. Se o download falhar, é só clicar em **Ler** de novo: ele baixa só o que faltou.

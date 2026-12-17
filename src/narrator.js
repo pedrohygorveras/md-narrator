@@ -6,133 +6,91 @@ const path = require('path');
 const readline = require('readline');
 const { spawn } = require('child_process');
 
-// Tocador persistente: recebe caminhos de .wav pela entrada padrão e toca um por vez
-const PLAYER_SCRIPT = `
-while (($line = [Console]::In.ReadLine()) -ne $null) {
-  if ($line -eq '') { continue }
-  $player = New-Object System.Media.SoundPlayer $line
-  $player.PlaySync()
-  $player.Dispose()
-  Remove-Item -LiteralPath $line -ErrorAction SilentlyContinue
+// Recebe caminhos de .wav pelo stdin e toca um de cada vez
+const PLAYER = `
+while (($file = [Console]::In.ReadLine()) -ne $null) {
+  $p = New-Object System.Media.SoundPlayer $file
+  $p.PlaySync()
+  $p.Dispose()
+  Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
   [Console]::Out.WriteLine('done')
-  [Console]::Out.Flush()
 }
 `;
 
-/**
- * Lê trechos de texto em voz alta: um processo do Piper gera um .wav por trecho e um
- * processo do PowerShell toca os arquivos na ordem, enquanto os próximos já são gerados.
- */
+// O Piper gera um .wav por linha de texto e o PowerShell vai tocando na ordem,
+// então o próximo trecho já está pronto quando o atual termina.
 class Narrator {
-  /**
-   * @param {object} options
-   * @param {(event: {type: 'progress'|'end'|'error', current?: number, total?: number, message?: string}) => void} options.onEvent
-   */
-  constructor({ onEvent }) {
+  constructor(onEvent) {
     this.onEvent = onEvent;
     this.piper = null;
     this.player = null;
-    this.workFolder = null;
+    this.tmp = null;
     this.session = 0;
   }
 
   get isSpeaking() {
-    return this.piper !== null || this.player !== null;
+    return Boolean(this.piper || this.player);
   }
 
-  /**
-   * Começa a leitura, interrompendo a anterior se houver.
-   * @param {string[]} chunks trechos já limpos
-   * @param {{piperPath: string, modelPath: string, configPath: string, speed: number}} options caminho do piper.exe e da voz
-   */
-  speak(chunks, { piperPath, modelPath, configPath, speed }) {
+  speak(chunks, { piperPath, modelPath, configPath, speed = 1 }) {
     this.stop();
-    if (chunks.length === 0) return;
-
     const session = ++this.session;
-    const total = chunks.length;
+    const emit = (event) => session === this.session && this.onEvent(event);
+    const tmp = (this.tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'md-narrator-')));
     let played = 0;
-    this.workFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'md-narrator-'));
 
-    // Ignora eventos de uma leitura que já foi parada
-    const emit = (event) => {
-      if (session === this.session) this.onEvent(event);
-    };
+    const encoded = Buffer.from(PLAYER, 'utf16le').toString('base64');
+    this.player = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true });
 
-    this.player = spawn(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodeCommand(PLAYER_SCRIPT)],
-      { windowsHide: true }
-    );
+    // length_scale é a duração da fala, por isso o inverso da velocidade
+    const lengthScale = (1 / Math.min(Math.max(speed, 0.5), 2)).toFixed(2);
+    this.piper = spawn(piperPath, ['--model', modelPath, '--config', configPath, '--output_dir', tmp, '--length_scale', lengthScale], {
+      cwd: path.dirname(piperPath),
+      windowsHide: true,
+    });
 
-    // Comprimento da fala: maior = mais devagar, por isso o inverso da velocidade
-    const lengthScale = (1 / Math.min(Math.max(speed || 1, 0.5), 2)).toFixed(2);
-    this.piper = spawn(
-      piperPath,
-      ['--model', modelPath, '--config', configPath, '--output_dir', this.workFolder, '--length_scale', lengthScale],
-      { cwd: path.dirname(piperPath), windowsHide: true }
-    );
-
-    // Cada linha da saída do Piper é o caminho de um .wav pronto, na ordem dos trechos
-    readline.createInterface({ input: this.piper.stdout }).on('line', (line) => {
-      const file = line.trim();
-      if (file.endsWith('.wav') && this.player) this.player.stdin.write(`${file}\n`);
+    readline.createInterface({ input: this.piper.stdout }).on('line', (file) => {
+      if (file.trim().endsWith('.wav')) this.player?.stdin.write(`${file.trim()}\n`);
     });
 
     readline.createInterface({ input: this.player.stdout }).on('line', (line) => {
       if (line.trim() !== 'done') return;
-      played += 1;
-      emit({ type: 'progress', current: played, total });
-      if (played >= total) {
-        // Avisa o fim antes de parar, porque stop() invalida os eventos desta leitura
+      played++;
+      emit({ type: 'progress', current: played, total: chunks.length });
+      if (played === chunks.length) {
         emit({ type: 'end' });
         this.stop();
       }
     });
 
-    let piperErrors = '';
-    this.piper.stderr.on('data', (data) => {
-      piperErrors += data.toString();
-    });
+    let stderr = '';
+    this.piper.stderr.on('data', (data) => (stderr += data));
     this.piper.on('error', (error) => emit({ type: 'error', message: error.message }));
-    this.piper.on('exit', (code) => {
-      if (code && session === this.session) {
-        const lastError = piperErrors.split('\n').filter((l) => l.includes('error')).pop();
-        emit({ type: 'error', message: lastError || `Piper saiu com código ${code}` });
-        this.stop();
-      }
-    });
     this.player.on('error', (error) => emit({ type: 'error', message: error.message }));
+    this.piper.on('exit', (code) => {
+      if (!code || session !== this.session) return;
+      const message = stderr.split('\n').filter((l) => l.includes('error')).pop() || `Piper saiu com código ${code}`;
+      emit({ type: 'error', message });
+      this.stop();
+    });
 
-    emit({ type: 'progress', current: 0, total });
-    // Um trecho por linha; fechar a entrada faz o Piper terminar depois do último
-    this.piper.stdin.write(chunks.map((chunk) => chunk.replace(/\n/g, ' ')).join('\n') + '\n', 'utf8');
-    this.piper.stdin.end();
+    emit({ type: 'progress', current: 0, total: chunks.length });
+    this.piper.stdin.end(chunks.join('\n') + '\n', 'utf8');
   }
 
-  /** Para a leitura na hora e apaga os áudios temporários. */
   stop() {
-    this.session += 1;
+    this.session++;
     for (const child of [this.piper, this.player]) {
-      if (child && child.exitCode === null) {
-        // taskkill garante que o som pare mesmo no meio de um PlaySync
-        spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true });
-      }
+      // kill() não interrompe o PlaySync na hora; taskkill sim
+      if (child && child.exitCode === null) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true });
     }
-    this.piper = null;
-    this.player = null;
-    const folder = this.workFolder;
-    this.workFolder = null;
-    if (folder) {
-      // Espera o tocador soltar o arquivo antes de apagar a pasta
-      setTimeout(() => fs.rm(folder, { recursive: true, force: true }, () => {}), 1500);
+    this.piper = this.player = null;
+    if (this.tmp) {
+      const tmp = this.tmp;
+      this.tmp = null;
+      setTimeout(() => fs.rm(tmp, { recursive: true, force: true }, () => {}), 1500);
     }
   }
-}
-
-// O PowerShell aceita o script em Base64 UTF-16LE, sem problemas de aspas
-function encodeCommand(script) {
-  return Buffer.from(script, 'utf16le').toString('base64');
 }
 
 module.exports = { Narrator };

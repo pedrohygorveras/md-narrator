@@ -2,7 +2,7 @@
   "name": "md-narrator",
   "displayName": "Leitor de Markdown em Voz Alta",
   "description": "Lê em voz alta, em português, o markdown aberto, com vozes offline do Piper.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "pedrohygorveras",
   "license": "MIT",
   "icon": "assets/logo.png",
