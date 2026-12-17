@@ -1,8 +1,8 @@
 {
   "name": "md-narrator",
-  "displayName": "MD Narrator",
+  "displayName": "Leitor de Markdown em Voz Alta",
   "description": "Lê em voz alta, em português, o markdown aberto, com vozes offline do Piper.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "pedrohygorveras",
   "license": "MIT",
   "icon": "assets/logo.png",
@@ -23,19 +23,19 @@
     "commands": [
       {
         "command": "mdNarrator.toggle",
-        "title": "MD Narrator: Ler / parar"
+        "title": "Leitor de Markdown: Ler / parar"
       },
       {
         "command": "mdNarrator.chooseVoice",
-        "title": "MD Narrator: Trocar voz"
+        "title": "Leitor de Markdown: Trocar voz"
       },
       {
         "command": "mdNarrator.openVoicesFolder",
-        "title": "MD Narrator: Abrir pasta de vozes"
+        "title": "Leitor de Markdown: Abrir pasta de vozes"
       }
     ],
     "configuration": {
-      "title": "MD Narrator",
+      "title": "Leitor de Markdown em Voz Alta",
       "properties": {
         "mdNarrator.voice": {
           "type": "string",

@@ -1,4 +1,4 @@
-# 🔊 MD Narrator
+# 🔊 Leitor de Markdown em Voz Alta
 
 Lê em voz alta, em português, o arquivo markdown aberto no VS Code.
 
@@ -48,7 +48,7 @@ Clique no botão com o nome da voz (ex.: **Faber**) e escolha outra na lista.
 
 ## Instalação
 
-1. No VS Code, abra **Extensões** (`Ctrl+Shift+X`), busque **MD Narrator** e clique em **Install**.
+1. No VS Code, abra **Extensões** (`Ctrl+Shift+X`), busque **Leitor de Markdown** e clique em **Install**.
 2. Abra um arquivo `.md` e clique em **Ler**.
 
 No primeiro uso, a extensão baixa o motor de voz (cerca de 22 MB) e a voz escolhida (cerca de 63 MB). Uma notificação mostra o progresso. Depois disso, tudo funciona sem internet.
@@ -60,16 +60,16 @@ No primeiro uso, a extensão baixa o motor de voz (cerca de 22 MB) e a voz escol
 
 1. Ouça as vozes em [piper-samples](https://rhasspy.github.io/piper-samples/) e escolha uma.
 2. Ache o caminho dela em [piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main), por exemplo `pt/pt_BR/faber/medium`.
-3. Aperte `Ctrl+,`, procure **MD Narrator: Voice Catalog** e acrescente esse caminho à lista.
+3. Aperte `Ctrl+,`, procure **Leitor de Markdown: Voice Catalog** e acrescente esse caminho à lista.
 4. Clique no botão da voz: a nova aparece na lista e é baixada na primeira leitura.
 
-Também dá para copiar os dois arquivos da voz (`.onnx` e `.onnx.json`) direto para a pasta de vozes, que abre pelo comando **MD Narrator: Abrir pasta de vozes**.
+Também dá para copiar os dois arquivos da voz (`.onnx` e `.onnx.json`) direto para a pasta de vozes, que abre pelo comando **Leitor de Markdown: Abrir pasta de vozes**.
 
 ---
 
 ## Configurações
 
-Aperte `Ctrl+,` e procure por **MD Narrator**.
+Aperte `Ctrl+,` e procure por **Leitor de Markdown**.
 
 | Configuração | Padrão | Para que serve |
 |---|---|---|
@@ -129,7 +129,7 @@ Para gerar e instalar uma versão local, rode no PowerShell:
 ```powershell
 cd C:\caminho\para\md-narrator
 npx --yes @vscode/vsce package --skip-license
-code --install-extension md-narrator-0.1.0.vsix --force
+code --install-extension md-narrator-0.1.1.vsix --force
 ```
 
 Depois, aperte `Ctrl+Shift+P` e rode **Developer: Reload Window**.

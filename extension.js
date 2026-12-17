@@ -35,7 +35,7 @@ function activate(context) {
         finishReading();
       } else if (event.type === 'error') {
         finishReading();
-        vscode.window.showErrorMessage(`MD Narrator: ${event.message}`);
+        vscode.window.showErrorMessage(`Leitor de Markdown: ${event.message}`);
       }
     },
   });
@@ -60,7 +60,7 @@ function activate(context) {
    */
   const prepare = () =>
     vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title: 'MD Narrator', cancellable: false },
+      { location: vscode.ProgressLocation.Notification, title: 'Leitor de Markdown', cancellable: false },
       async (progress) => {
         let lastPercent = 0;
         const report = (message, percent) => {
@@ -73,7 +73,7 @@ function activate(context) {
         if (!voice) {
           const entry = catalog().find((item) => voiceIdFromPath(item) === selectedVoiceId());
           if (!entry) {
-            vscode.window.showErrorMessage(`MD Narrator: a voz "${selectedVoiceId()}" não está instalada nem no catálogo.`);
+            vscode.window.showErrorMessage(`Leitor de Markdown: a voz "${selectedVoiceId()}" não está instalada nem no catálogo.`);
             return null;
           }
           lastPercent = 0;
@@ -118,13 +118,13 @@ function activate(context) {
   const startReading = async () => {
     const tab = activeMarkdownTab();
     if (!tab) {
-      vscode.window.showInformationMessage('MD Narrator: abra um arquivo markdown para ler.');
+      vscode.window.showInformationMessage('Leitor de Markdown: abra um arquivo markdown para ler.');
       return;
     }
     const text = await textToRead(tab);
     const chunks = markdownToChunks(text);
     if (chunks.length === 0) {
-      vscode.window.showInformationMessage('MD Narrator: não há texto para ler.');
+      vscode.window.showInformationMessage('Leitor de Markdown: não há texto para ler.');
       return;
     }
 
@@ -132,7 +132,7 @@ function activate(context) {
     try {
       ready = await prepare();
     } catch (error) {
-      vscode.window.showErrorMessage(`MD Narrator: não consegui baixar o motor ou a voz. ${error.message}`);
+      vscode.window.showErrorMessage(`Leitor de Markdown: não consegui baixar o motor ou a voz. ${error.message}`);
       return;
     }
     if (!ready) return;
@@ -178,7 +178,7 @@ function activate(context) {
         });
       const options = [...installed, ...notDownloaded].sort((a, b) => a.label.localeCompare(b.label));
       if (options.length === 0) {
-        vscode.window.showErrorMessage('MD Narrator: nenhuma voz instalada nem no catálogo.');
+        vscode.window.showErrorMessage('Leitor de Markdown: nenhuma voz instalada nem no catálogo.');
         return;
       }
       const picked = await vscode.window.showQuickPick(
