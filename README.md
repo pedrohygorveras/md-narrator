@@ -2,7 +2,7 @@
 
 Extensão do VS Code que lê em voz alta o markdown aberto, em português. A voz é gerada no seu computador, pelo [Piper](https://github.com/rhasspy/piper) ou pelo [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), então o texto não vai para nenhum servidor. Funciona no Windows.
 
-![Botões Ler e Voz na barra inferior](assets/status-bar-idle.png)
+![Botão Ler e engrenagem na barra inferior](assets/status-bar-idle.png)
 
 ## Instalação
 
@@ -16,21 +16,29 @@ Na primeira leitura a extensão baixa o que a voz escolhida precisa: uns 85 MB p
 
 ## Uso
 
-Com um `.md` aberto, aparecem três botões no canto direito da barra de baixo:
+Com um `.md` aberto, aparecem dois botões no canto direito da barra de baixo: **Ler** e a engrenagem.
 
-![Botões na barra inferior](assets/status-bar-idle.png)
+![Botão Ler e engrenagem](assets/status-bar-idle.png)
 
-**Ler** começa a leitura. Se tiver texto selecionado, ele lê só a seleção; senão, lê o arquivo todo. Funciona tanto no editor quanto no preview.
+**Ler** começa a leitura do arquivo todo. Funciona tanto no editor quanto no preview. Se tiver texto selecionado no editor, o botão vira **Ler seleção** e lê só o trecho marcado (no preview não dá, porque o VS Code não informa o que foi selecionado lá).
 
-Durante a leitura o botão vira **Parar**. O número ao lado é o progresso: o texto é dividido em trechos (cada parágrafo, título ou item de lista é um trecho), e `3/64` quer dizer que ele está no terceiro de 64. Trocar de aba também para a leitura.
+Durante a leitura o botão vira pausa. O número ao lado é o progresso: o texto é dividido em trechos (cada parágrafo, título ou item de lista é um trecho), e `3/64` quer dizer que ele está no terceiro de 64.
 
-![Botão Parar durante a leitura](assets/status-bar-reading.png)
+![Leitura em andamento](assets/status-bar-reading.png)
 
-O botão com o nome (**Faber**) troca a voz. Cadu, Faber e Jeff são do Piper; Dora e Santa são do Kokoro, mais naturais e um pouco mais lentas para começar.
+Clicando, a leitura pausa e o botão vira play. Clicando de novo, ela continua do começo do trecho em que parou.
+
+![Leitura pausada](assets/status-bar-paused.png)
+
+A engrenagem abre as opções: parar a leitura, trocar a voz, mudar a velocidade e abrir a pasta de vozes. Trocar de aba também para a leitura.
+
+![Opções](assets/options-menu.png)
+
+Cadu, Faber e Jeff são do Piper; Dora e Santa são do Kokoro, mais naturais e um pouco mais lentas para começar.
 
 ![Lista de vozes](assets/voice-picker.png)
 
-O botão **1.5x** muda a velocidade, de 1.0x a 3.0x.
+A velocidade vai de 1.0x a 3.0x.
 
 ![Lista de velocidades](assets/speed-picker.png)
 

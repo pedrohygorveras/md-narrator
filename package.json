@@ -2,7 +2,7 @@
   "name": "md-narrator",
   "displayName": "Leitor de Markdown em Voz Alta",
   "description": "Lê em voz alta, em português, o markdown aberto, com vozes offline do Piper e do Kokoro.",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "publisher": "pedrohygorveras",
   "license": "MIT",
   "icon": "assets/logo.png",
@@ -23,7 +23,15 @@
     "commands": [
       {
         "command": "mdNarrator.toggle",
-        "title": "Leitor de Markdown: Ler / parar"
+        "title": "Leitor de Markdown: Ler / pausar"
+      },
+      {
+        "command": "mdNarrator.stop",
+        "title": "Leitor de Markdown: Parar"
+      },
+      {
+        "command": "mdNarrator.menu",
+        "title": "Leitor de Markdown: Opções"
       },
       {
         "command": "mdNarrator.chooseVoice",

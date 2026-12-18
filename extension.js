@@ -31,21 +31,20 @@ function activate(context) {
 
   const readButton = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 1000);
   readButton.command = 'mdNarrator.toggle';
-  const voiceButton = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 999);
-  voiceButton.command = 'mdNarrator.chooseVoice';
-  voiceButton.tooltip = 'Trocar a voz';
-  const speedButton = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 998);
-  speedButton.command = 'mdNarrator.chooseSpeed';
-  speedButton.tooltip = 'Velocidade da leitura';
+  const menuButton = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 999);
+  menuButton.command = 'mdNarrator.menu';
+  menuButton.text = '$(gear)';
+  menuButton.tooltip = 'Opções da leitura';
 
   let readingTab = null;
-  // texto em leitura e quantos trechos já tocaram, para retomar dali ao trocar voz ou velocidade
+  // texto em leitura e quantos trechos já tocaram, para retomar dali ao pausar ou trocar voz e velocidade
   let reading = null;
+  let paused = false;
 
   const narrator = new Narrator((event) => {
     if (event.type === 'progress') {
       reading.done = reading.offset + event.current;
-      readButton.text = `$(debug-stop) Parar ${reading.done}/${reading.chunks.length}`;
+      refresh();
       return;
     }
     readingTab = null;
@@ -54,20 +53,43 @@ function activate(context) {
     if (event.type === 'error') vscode.window.showErrorMessage(`${PREFIX}: ${event.message}`);
   });
 
+  const voiceName = () => (kokoroVoice() || currentVoice())?.label || voiceLabel(voiceId());
+
   function refresh() {
-    if (!narrator.isSpeaking) readButton.text = '$(unmute) Ler';
-    readButton.tooltip = narrator.isSpeaking ? 'Parar a leitura' : 'Ler o markdown aberto (ou a seleção)';
-    voiceButton.text = `$(person) ${(kokoroVoice() || currentVoice())?.label || voiceLabel(voiceId())}`;
-    speedButton.text = `${config().get('speed').toFixed(1)}x`;
-    const visible = narrator.isSpeaking || activeMarkdown();
-    for (const button of [readButton, voiceButton, speedButton]) visible ? button.show() : button.hide();
+    if (reading && (narrator.isSpeaking || paused)) {
+      // mostra o trecho que está tocando, não os que já terminaram
+      const position = `${Math.min(reading.done + 1, reading.chunks.length)}/${reading.chunks.length}`;
+      readButton.text = paused ? `$(play) ${position}` : `$(debug-pause) ${position}`;
+      readButton.tooltip = paused ? 'Continuar a leitura' : 'Pausar a leitura';
+    } else {
+      readButton.text = hasSelection() ? '$(play) Ler seleção' : '$(play) Ler';
+      readButton.tooltip = hasSelection() ? 'Ler só o texto selecionado' : 'Ler o markdown aberto';
+    }
+    const visible = reading || activeMarkdown();
+    for (const button of [readButton, menuButton]) visible ? button.show() : button.hide();
   }
 
   function stop() {
     narrator.stop();
     readingTab = null;
     reading = null;
+    paused = false;
     refresh();
+  }
+
+  // a pausa encerra o áudio e guarda o trecho atual; ao continuar, a leitura recomeça do início desse trecho
+  function pause() {
+    narrator.stop();
+    paused = true;
+    refresh();
+  }
+
+  function toggle() {
+    if (paused) {
+      paused = false;
+      return play(reading.chunks, reading.done);
+    }
+    return narrator.isSpeaking ? pause() : start();
   }
 
   // Baixa o motor e a voz na primeira vez, com notificação de progresso
@@ -127,7 +149,7 @@ function activate(context) {
     try {
       engine = await prepare();
     } catch (error) {
-      readingTab = null;
+      stop();
       return vscode.window.showErrorMessage(`${PREFIX}: ${error.message}`);
     }
     // pode ter trocado de aba durante o download
@@ -136,6 +158,23 @@ function activate(context) {
     reading = { chunks, offset, done: offset };
     narrator.speak(chunks.slice(offset), engine);
     refresh();
+  }
+
+  // janelinha da engrenagem: parar, voz, velocidade e pasta de vozes
+  async function menu() {
+    const items = [
+      { label: `$(person) Voz: ${voiceName()}`, run: chooseVoice },
+      { label: `$(dashboard) Velocidade: ${config().get('speed').toFixed(1)}x`, run: chooseSpeed },
+      { label: '$(folder) Abrir pasta de vozes', run: openVoicesFolder },
+    ];
+    if (reading) items.unshift({ label: '$(debug-stop) Parar a leitura', run: stop });
+    const picked = await vscode.window.showQuickPick(items, { title: PREFIX });
+    if (picked) await picked.run();
+  }
+
+  function openVoicesFolder() {
+    fs.mkdirSync(voicesFolder, { recursive: true });
+    vscode.env.openExternal(vscode.Uri.file(voicesFolder));
   }
 
   async function chooseVoice() {
@@ -175,7 +214,7 @@ function activate(context) {
     refresh();
   }
 
-  // recomeça do trecho que estava tocando, já com a voz ou velocidade nova
+  // recomeça do trecho que estava tocando, já com a voz ou velocidade nova (pausado, isso fica para quando continuar)
   function restartIfReading() {
     if (narrator.isSpeaking && reading) play(reading.chunks, reading.done);
   }
@@ -187,19 +226,18 @@ function activate(context) {
 
   context.subscriptions.push(
     readButton,
-    voiceButton,
-    speedButton,
+    menuButton,
     { dispose: () => narrator.stop() },
-    vscode.commands.registerCommand('mdNarrator.toggle', () => (narrator.isSpeaking ? stop() : start())),
+    vscode.commands.registerCommand('mdNarrator.toggle', toggle),
+    vscode.commands.registerCommand('mdNarrator.stop', stop),
+    vscode.commands.registerCommand('mdNarrator.menu', menu),
     vscode.commands.registerCommand('mdNarrator.chooseVoice', chooseVoice),
     vscode.commands.registerCommand('mdNarrator.chooseSpeed', chooseSpeed),
-    vscode.commands.registerCommand('mdNarrator.openVoicesFolder', () => {
-      fs.mkdirSync(voicesFolder, { recursive: true });
-      vscode.env.openExternal(vscode.Uri.file(voicesFolder));
-    }),
+    vscode.commands.registerCommand('mdNarrator.openVoicesFolder', openVoicesFolder),
     vscode.window.tabGroups.onDidChangeTabs(onTabChange),
     vscode.window.tabGroups.onDidChangeTabGroups(onTabChange),
     vscode.window.onDidChangeActiveTextEditor(onTabChange),
+    vscode.window.onDidChangeTextEditorSelection(() => refresh()),
     vscode.window.onDidChangeWindowState((state) => {
       if (!state.focused && narrator.isSpeaking && config().get('stopOnWindowBlur')) stop();
     }),
@@ -219,6 +257,13 @@ function activeMarkdown() {
     if (match) return { tab, fileName: match[1] };
   }
   return null;
+}
+
+// Seleção só existe no editor de texto; o preview não expõe o texto selecionado para extensões
+function hasSelection() {
+  const target = activeMarkdown();
+  const editor = vscode.window.activeTextEditor;
+  return Boolean(target?.uri && editor && editor.document.uri.toString() === target.uri.toString() && !editor.selection.isEmpty);
 }
 
 async function textToRead({ uri, fileName }) {
